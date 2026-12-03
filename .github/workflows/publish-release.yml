@@ -78,19 +78,28 @@ jobs:
 
   notify:
     name: Notify
-    needs: [tag, mirror-and-release]
-    if: ${{ always() && needs.tag.result == 'success' }}
+    needs: [tag, build, mirror-and-release]
+    if: ${{ !cancelled() && needs.tag.result != 'skipped' }}
     runs-on: team-extensions
     steps:
       - name: Build message
         id: msg
+        env:
+          TAG: ${{ needs.tag.outputs.tag || 'unknown' }}
+          TAG_RESULT: ${{ needs.tag.result }}
+          BUILD_RESULT: ${{ needs.build.result }}
+          RELEASE_RESULT: ${{ needs.mirror-and-release.result }}
+          RELEASE_URL: ${{ needs.mirror-and-release.outputs.release-url }}
         run: |
-          run_url="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
-          if [ "${{ needs.mirror-and-release.result }}" = "success" ]; then
-            echo "text=:white_check_mark: *ext-block-youtube-ads-shortcut* *${{ needs.tag.outputs.tag }}* released (GitHub Release on public mirror) — <${{ needs.mirror-and-release.outputs.release-url }}|release> | <${run_url}|run>" >> "$GITHUB_OUTPUT"
+          set -euo pipefail
+          run_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          if [ "$RELEASE_RESULT" = "success" ]; then
+            printf 'text=:white_check_mark: *ext-block-youtube-ads-shortcut* *%s* released (GitHub Release on public mirror) — <%s|release> | <%s|run>\n' \
+              "$TAG" "$RELEASE_URL" "$run_url" >> "$GITHUB_OUTPUT"
             echo "color=good" >> "$GITHUB_OUTPUT"
           else
-            echo "text=:cross-mark: *ext-block-youtube-ads-shortcut* *${{ needs.tag.outputs.tag }}* release failed (release: ${{ needs.mirror-and-release.result }}) — <${run_url}|run>" >> "$GITHUB_OUTPUT"
+            printf 'text=:x: *ext-block-youtube-ads-shortcut* *%s* release failed (tag: %s, build: %s, release: %s) — <%s|run>\n' \
+              "$TAG" "$TAG_RESULT" "$BUILD_RESULT" "$RELEASE_RESULT" "$run_url" >> "$GITHUB_OUTPUT"
             echo "color=danger" >> "$GITHUB_OUTPUT"
           fi
       - name: Send Slack notification

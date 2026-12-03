@@ -112,8 +112,11 @@ All pipelines run on the self-hosted `team-extensions` runner
        mirrors the repo (including the tag) to the public mirror and creates a
        GitHub Release with the built artifacts. Prerelease flag is set for
        `-beta` tags.
-    4. **notify-success / notify-failure** — Slack notification to
-       `#adguard-extension-vcs`.
+    4. **notify** — Slack notification to `#adguard-extension-vcs`. It runs
+       when `tag` was not skipped: a successful `mirror-and-release` is
+       reported with the release URL, a failed `tag`, `build`, or
+       `mirror-and-release` is reported with its result, while a cancelled
+       run or an unmerged PR close stays silent.
 - **Permissions**: `contents: write`, `actions: write`, `id-token: write`.
 
 ## Build Artifacts
