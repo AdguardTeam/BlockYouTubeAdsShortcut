@@ -339,5 +339,6 @@ humans and AI agents that consume project documentation.
   private GitHub Release of record, and in parallel waits for an
   extensions-team approval on the `github-release` environment. After the
   approval it mirrors to `AdguardTeam/BlockYouTubeAdsShortcut` and creates the
-  public GitHub Release with the built artifacts. Beta tags (e.g., `v1.2.0-beta.1`) create a
-  prerelease in both repositories.
+  public GitHub Release with the built artifacts. The gate is inert until
+  `terraform-github` provisions the `github-release` environment. Beta tags
+  (e.g., `v1.2.0-beta.1`) create a prerelease in both repositories.

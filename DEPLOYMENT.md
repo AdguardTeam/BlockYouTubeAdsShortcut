@@ -116,9 +116,9 @@ All pipelines run on the self-hosted `team-extensions` runner
     4. **approve-release** — bound to the `github-release` environment; the
        run pauses here until an extensions-team reviewer approves the
        deployment. The `master` branch is already mirrored on the merge and
-       the private release of record is created once the build succeeds; only
-       the release tag, the public mirror tag, and the public release wait for
-       this approval.
+       the private release (with its tag) is created once the build succeeds;
+       only the push of that tag to the public mirror and the public release
+       wait for this approval.
     5. **mirror** — `mirror.yml` reusable workflow; mirrors the repo (including
        the tag) to the public mirror after the approval.
     6. **release-public** — `create-gh-release.yml` reusable workflow; creates
@@ -146,6 +146,11 @@ The CI pipeline uses the `test-output` target (lint + build); the release
 pipeline additionally uses the `build-output` target for the release artifacts.
 
 ## Release Process
+
+The `github-release` environment is provisioned by `terraform-github`
+(`team_extensions.tf`). Until that applies, GitHub auto-creates the referenced
+environment without protection rules, so the approval gate does not block
+anything.
 
 1. **Prepare** — trigger `prepare-release.yml` with the target tag
    (e.g., `v1.2.0`). This opens a PR finalizing `CHANGELOG.md`.
