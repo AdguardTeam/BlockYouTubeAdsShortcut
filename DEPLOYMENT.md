@@ -111,13 +111,14 @@ All pipelines run on the self-hosted `team-extensions` runner
     3. **gh-release** — `create-gh-release.yml` reusable workflow; creates the
        GitHub Release of record in this repository with the built artifacts.
        Prerelease flag is set for `-beta` tags.
-    4. **mirror** — `mirror.yml` reusable workflow; mirrors the repo (including
-       the tag) to the public mirror.
-    5. **release-public** — `create-gh-release.yml` reusable workflow; creates
-       the GitHub Release on the public mirror. It is bound to the
-       `github-release` environment, so the run pauses until an extensions-team
-       reviewer approves the deployment; the code mirror is not gated.
-    6. **notify** — Slack notification to `#adguard-extension-vcs`. It runs
+    4. **approve-release** — bound to the `github-release` environment; the
+       run pauses here until an extensions-team reviewer approves the
+       deployment. Nothing public happens before this approval.
+    5. **mirror** — `mirror.yml` reusable workflow; mirrors the repo (including
+       the tag) to the public mirror after the approval.
+    6. **release-public** — `create-gh-release.yml` reusable workflow; creates
+       the GitHub Release on the public mirror.
+    7. **notify** — Slack notification to `#adguard-extension-vcs`. It runs
        when `tag` was not skipped: successful releases are reported with the
        release URL, a failed `tag`, `build`, `gh-release`, or `release-public`
        is reported with its result, while a cancelled run or an unmerged PR
@@ -149,8 +150,8 @@ pipeline additionally uses the `build-output` target for the release artifacts.
     - Tags the release commit (version parsed from `CHANGELOG.md`).
     - Builds and uploads the four artifacts.
     - Creates the GitHub Release of record in this repository.
-    - Mirrors to the public mirror, then waits for an extensions-team
-      approval on the `github-release` environment before creating the public
+    - Waits for an extensions-team approval on the `github-release`
+      environment, then mirrors to the public mirror and creates the public
       GitHub Release.
     - Posts a Slack notification to `#adguard-extension-vcs`.
 4. **Verify** — confirm both GitHub Releases (this repository and
