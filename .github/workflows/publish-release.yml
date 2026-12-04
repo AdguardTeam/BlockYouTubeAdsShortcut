@@ -67,8 +67,10 @@ jobs:
       tag_name: ${{ needs.tag.outputs.tag }}
       body: ${{ needs.tag.outputs.changelog }}
       artifact_name: release-files
-    # `contents: write` — create the release (and download the run artifact)
+    # `contents: write` — create the release
+    # `actions: read` — download the run artifact
     permissions:
+      actions: read
       contents: write
 
   mirror:
@@ -107,9 +109,11 @@ jobs:
       artifact_name: release-files
       environment: github-release
     secrets: inherit
+    # `actions: read` — download the run artifact
     # `contents: write` — create the GitHub Release on the public repo
     # `id-token: write` — Octopass token for the target repository
     permissions:
+      actions: read
       contents: write
       id-token: write
 
