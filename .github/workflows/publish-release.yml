@@ -83,6 +83,8 @@ jobs:
     needs: [tag, build]
     runs-on: team-extensions
     environment: github-release
+    # This job only records the approval; it needs no API access.
+    permissions: {}
     steps:
       - name: Confirm the approval
         run: echo "Release approved; proceeding with the public mirror and release"
@@ -96,6 +98,9 @@ jobs:
     with:
       team: extensions
       target_repo: git@github.com:AdguardTeam/BlockYouTubeAdsShortcut.git
+      # Explicit refspecs: the tag push is the gated step, so do not depend on
+      # the shared workflow's default.
+      refspecs: '+refs/heads/*:refs/heads/* +refs/notes/*:refs/notes/* +refs/tags/*:refs/tags/*'
       # Keep the mirror's own workflows untouched, as mirror-and-release did.
       disable_workflows_target: 'none'
       disable_workflows_source: 'none'

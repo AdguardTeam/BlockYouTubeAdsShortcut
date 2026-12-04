@@ -47,11 +47,11 @@ Source repo (private)
     ├── ci.yml ──────── Lint + build on PR / push to master
     │
     ├── mirror.yml ───── Push source → AdguardTeam/BlockYouTubeAdsShortcut
-    │                    (on every push to master)
+    │                    (branches/notes on every push; tags after approval)
     │
     ├── prepare-release.yml ── Open release-bump PR (manual trigger)
     │
-    └── publish-release.yml ── Tag → build → private release + mirror → public release (approval)
+    └── publish-release.yml ── Tag → build → private release; mirror + public release (approval)
                                on public mirror + Slack notification
                                      │
                                      ├── index.js ── served as release asset
@@ -83,7 +83,9 @@ All pipelines run on the self-hosted `team-extensions` runner
 - **Permissions**: `contents: read`, `actions: write` (disable mirror
   workflows), `id-token: write` (Octopass token).
 - **Purpose**: keep the public mirror in sync with the private source repo on
-  every merge to `master`.
+  every merge to `master`. The workflow pushes branches and notes only; the
+  release tag reaches the public mirror solely through the post-approval
+  `mirror` job in `publish-release.yml`.
 
 ### Prepare Release (`prepare-release.yml`)
 
@@ -113,16 +115,19 @@ All pipelines run on the self-hosted `team-extensions` runner
        Prerelease flag is set for `-beta` tags.
     4. **approve-release** — bound to the `github-release` environment; the
        run pauses here until an extensions-team reviewer approves the
-       deployment. Nothing public happens before this approval.
+       deployment. The `master` branch is already mirrored on the merge and
+       the private release of record is created once the build succeeds; only
+       the release tag, the public mirror tag, and the public release wait for
+       this approval.
     5. **mirror** — `mirror.yml` reusable workflow; mirrors the repo (including
        the tag) to the public mirror after the approval.
     6. **release-public** — `create-gh-release.yml` reusable workflow; creates
        the GitHub Release on the public mirror.
     7. **notify** — Slack notification to `#adguard-extension-vcs`. It runs
        when `tag` was not skipped: successful releases are reported with the
-       release URL, a failed `tag`, `build`, `gh-release`, or `release-public`
-       is reported with its result, while a cancelled run or an unmerged PR
-       close stays silent.
+       release URL; a failed `tag`, `build`, `approve-release`, `gh-release`,
+       `mirror`, or `release-public` is reported with its result, while a
+       cancelled run or an unmerged PR close stays silent.
 - **Permissions**: `contents: write`, `actions: write`, `actions: read`,
   `id-token: write`.
 
