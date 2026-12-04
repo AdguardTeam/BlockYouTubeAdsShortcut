@@ -98,9 +98,9 @@ jobs:
     with:
       team: extensions
       target_repo: git@github.com:AdguardTeam/BlockYouTubeAdsShortcut.git
-      # Explicit refspecs: the tag push is the gated step, so do not depend on
-      # the shared workflow's default.
-      refspecs: '+refs/heads/*:refs/heads/* +refs/notes/*:refs/notes/* +refs/tags/*:refs/tags/*'
+      # Explicit refspecs: the tag push is the gated step, and only this
+      # release's tag may go public. Do not depend on the shared default.
+      refspecs: '+refs/heads/*:refs/heads/* +refs/notes/*:refs/notes/* +refs/tags/${{ needs.tag.outputs.tag }}:refs/tags/${{ needs.tag.outputs.tag }}'
       # Keep the mirror's own workflows untouched, as mirror-and-release did.
       disable_workflows_target: 'none'
       disable_workflows_source: 'none'
