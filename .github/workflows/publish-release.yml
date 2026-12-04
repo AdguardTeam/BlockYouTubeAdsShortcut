@@ -67,6 +67,7 @@ jobs:
       tag_name: ${{ needs.tag.outputs.tag }}
       body: ${{ needs.tag.outputs.changelog }}
       artifact_name: release-files
+      prerelease: ${{ needs.tag.outputs.prerelease == 'true' }}
     # `contents: write` — create the release
     # `actions: read` — download the run artifact
     permissions:
@@ -119,13 +120,12 @@ jobs:
       tag_name: ${{ needs.tag.outputs.tag }}
       body: ${{ needs.tag.outputs.changelog }}
       artifact_name: release-files
+      prerelease: ${{ needs.tag.outputs.prerelease == 'true' }}
     secrets: inherit
     # `actions: read` — download the run artifact
-    # `contents: write` — create the GitHub Release on the public repo
     # `id-token: write` — Octopass token for the target repository
     permissions:
       actions: read
-      contents: write
       id-token: write
 
   notify:

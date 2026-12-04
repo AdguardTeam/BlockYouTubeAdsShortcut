@@ -10,7 +10,7 @@
 - [Build Artifacts](#build-artifacts)
 - [Release Process](#release-process)
 - [Distribution](#distribution)
-    - [GitHub Release (Public Mirror)](#github-release-public-mirror)
+    - [GitHub Releases](#github-releases)
     - [iOS Shortcuts (iCloud)](#ios-shortcuts-icloud)
     - [iCloud Shared Link Regeneration](#icloud-shared-link-regeneration)
 - [External Integrations](#external-integrations)

@@ -21,4 +21,8 @@ jobs:
     with:
       team: extensions
       target_repo: git@github.com:AdguardTeam/BlockYouTubeAdsShortcut.git
+      # Branches and notes only. Tags are mirrored by publish-release.yml
+      # after the github-release approval, so this mirror must not publish a
+      # release tag on the release-bump merge itself.
+      refspecs: '+refs/heads/*:refs/heads/* +refs/notes/*:refs/notes/*'
     secrets: inherit
