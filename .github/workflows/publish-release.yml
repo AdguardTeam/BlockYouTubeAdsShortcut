@@ -81,6 +81,8 @@ jobs:
     needs: [tag, build, mirror-and-release]
     if: ${{ !cancelled() && needs.tag.result != 'skipped' }}
     runs-on: team-extensions
+    permissions:
+      id-token: write
     steps:
       - name: Build message
         id: msg
