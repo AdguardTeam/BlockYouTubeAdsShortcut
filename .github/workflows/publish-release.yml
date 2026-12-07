@@ -73,6 +73,7 @@ jobs:
     permissions:
       actions: read
       contents: write
+      id-token: write
 
   approve-release:
     # The public side of the release waits here for the github-release
