@@ -335,6 +335,10 @@ humans and AI agents that consume project documentation.
 - CI runs on the `team-extensions` self-hosted runner and builds via Docker
   (`adguard/node-ssh:22.23--0`).
 - Release flow: `prepare-release.yml` opens a release PR finalizing
-  `CHANGELOG.md`; on merge, `publish-release.yml` tags, builds, mirrors to
-  `AdguardTeam/BlockYouTubeAdsShortcut`, and creates a GitHub Release with the
-  built artifacts. Beta tags (e.g., `v1.2.0-beta.1`) create a prerelease.
+  `CHANGELOG.md`; on merge, `publish-release.yml` tags and builds, creates the
+  private GitHub Release of record, then waits for an extensions-team approval
+  on the `github-release` environment. After the approval it mirrors to
+  `AdguardTeam/BlockYouTubeAdsShortcut` and creates the public GitHub Release
+  with the built artifacts. The environment is provisioned with extensions
+  reviewers and `prevent_self_review`. Beta tags (e.g., `v1.2.0-beta.1`) create
+  a prerelease in both repositories.

@@ -1,10 +1,10 @@
 name: Publish release
 
 description: >-
-  Tags the release commit, builds, tests, mirrors to the public repo,
-  and creates a GitHub Release on the public mirror
-  (AdguardTeam/BlockYouTubeAdsShortcut) with built artifacts, then notifies
-  Slack.
+  Tags the release commit, builds, tests, creates a GitHub Release in this
+  private repository, mirrors to the public repo, and creates the public
+  GitHub Release (AdguardTeam/BlockYouTubeAdsShortcut) after approval, then
+  notifies Slack.
 
 on:
   pull_request:
@@ -56,29 +56,89 @@ jobs:
           name: release-files
           path: artifacts/
 
-  mirror-and-release:
-    # Mirrors the repo (including the tag) to the public mirror and
-    # creates a matching GitHub Release on AdguardTeam/BlockYouTubeAdsShortcut.
+  gh-release:
+    # Creates the GitHub Release in this private repository (the release of
+    # record) with the same tag, changelog, and artifacts as the public
+    # release. Forward-only: enabled from the next release on.
     needs: [tag, build]
-    uses: AdGuardSoftwareLimited/actions/.github/workflows/mirror-and-release.yml@master
+    uses: AdGuardSoftwareLimited/actions/.github/workflows/create-gh-release.yml@master
+    with:
+      team: extensions
+      tag_name: ${{ needs.tag.outputs.tag }}
+      body: ${{ needs.tag.outputs.changelog }}
+      artifact_name: release-files
+      prerelease: ${{ needs.tag.outputs.prerelease == 'true' }}
+    # `contents: write` — create the release
+    # `id-token: write` — create-gh-release.yml declares it, so the caller must grant it
+    permissions:
+      contents: write
+      id-token: write
+
+  approve-release:
+    # The public side of the release waits here for the github-release
+    # environment approval (required reviewers: extensions team, managed by
+    # terraform-github). It also waits for the private release of record, so a
+    # failed private release blocks the tag push. The mirror and the public
+    # release both depend on this job.
+    needs: [tag, build, gh-release]
+    runs-on: team-extensions
+    environment: github-release
+    # This job only records the approval; it needs no API access.
+    permissions: {}
+    steps:
+      - name: Confirm the approval
+        run: echo "Release approved; proceeding with the public mirror and release"
+
+  mirror:
+    # Pushes this release's tag to the public mirror after the github-release
+    # approval. Branches and notes are mirrored by the standalone mirror.yml on
+    # a merge; on workflow_dispatch (or when that run failed) they are not
+    # re-synced here, only the tag is published.
+    needs: [tag, build, approve-release]
+    uses: AdGuardSoftwareLimited/actions/.github/workflows/mirror.yml@master
+    with:
+      team: extensions
+      target_repo: git@github.com:AdguardTeam/BlockYouTubeAdsShortcut.git
+      # Only this release's tag: branches and notes already go public through
+      # mirror.yml on the merge, and a withheld tag must not leak later.
+      refspecs: '+refs/tags/${{ needs.tag.outputs.tag }}:refs/tags/${{ needs.tag.outputs.tag }}'
+      # Keep the mirror's own workflows untouched, as mirror-and-release did.
+      disable_workflows_target: 'none'
+      disable_workflows_source: 'none'
+    secrets: inherit
+    # `actions: write` — the reusable mirror workflow declares it, so the
+    # caller must grant it or the workflow fails validation
+    # `contents: read` — read the source repository
+    # `id-token: write` — Octopass token for the tag push
+    permissions:
+      actions: write
+      contents: read
+      id-token: write
+
+  release-public:
+    # Creates the GitHub Release on the public mirror after the mirror push.
+    # The approve-release job already holds the github-release approval, so the
+    # tag push and the public release never happen before a reviewer approves;
+    # the master branch is mirrored separately on the merge.
+    needs: [tag, build, gh-release, mirror]
+    uses: AdGuardSoftwareLimited/actions/.github/workflows/create-gh-release.yml@master
     with:
       team: extensions
       target_repo: AdguardTeam/BlockYouTubeAdsShortcut
-      tag: ${{ needs.tag.outputs.tag }}
-      changelog: ${{ needs.tag.outputs.changelog }}
+      tag_name: ${{ needs.tag.outputs.tag }}
+      body: ${{ needs.tag.outputs.changelog }}
       artifact_name: release-files
+      prerelease: ${{ needs.tag.outputs.prerelease == 'true' }}
     secrets: inherit
-    # `actions: write` — disable workflows in the public mirror
-    # `contents: write` — create GitHub Release on public repo
-    # `id-token: write` — Octopass token for mirror push
+    # `id-token: write` — Octopass token for the target repository
+    # `contents: write` — create-gh-release.yml declares it, so the caller must grant it
     permissions:
-      actions: write
       contents: write
       id-token: write
 
   notify:
     name: Notify
-    needs: [tag, build, mirror-and-release]
+    needs: [tag, build, approve-release, gh-release, mirror, release-public]
     if: ${{ !cancelled() && needs.tag.result != 'skipped' }}
     runs-on: team-extensions
     permissions:
@@ -90,18 +150,21 @@ jobs:
           TAG: ${{ needs.tag.outputs.tag || 'unknown' }}
           TAG_RESULT: ${{ needs.tag.result }}
           BUILD_RESULT: ${{ needs.build.result }}
-          RELEASE_RESULT: ${{ needs.mirror-and-release.result }}
-          RELEASE_URL: ${{ needs.mirror-and-release.outputs.release-url }}
+          APPROVAL_RESULT: ${{ needs.approve-release.result }}
+          MIRROR_RESULT: ${{ needs.mirror.result }}
+          PRIVATE_RELEASE_RESULT: ${{ needs.gh-release.result }}
+          RELEASE_RESULT: ${{ needs.release-public.result }}
+          RELEASE_URL: ${{ needs.release-public.outputs.release-url }}
         run: |
           set -euo pipefail
           run_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
-          if [ "$RELEASE_RESULT" = "success" ]; then
-            printf 'text=:white_check_mark: *ext-block-youtube-ads-shortcut* *%s* released (GitHub Release on public mirror) — <%s|release> | <%s|run>\n' \
+          if [ "$PRIVATE_RELEASE_RESULT" = "success" ] && [ "$MIRROR_RESULT" = "success" ] && [ "$RELEASE_RESULT" = "success" ]; then
+            printf 'text=:white_check_mark: *ext-block-youtube-ads-shortcut* *%s* released (GitHub Release in the private repo and on the public mirror) — <%s|release> | <%s|run>\n' \
               "$TAG" "$RELEASE_URL" "$run_url" >> "$GITHUB_OUTPUT"
             echo "color=good" >> "$GITHUB_OUTPUT"
           else
-            printf 'text=:x: *ext-block-youtube-ads-shortcut* *%s* release failed (tag: %s, build: %s, release: %s) — <%s|run>\n' \
-              "$TAG" "$TAG_RESULT" "$BUILD_RESULT" "$RELEASE_RESULT" "$run_url" >> "$GITHUB_OUTPUT"
+            printf 'text=:x: *ext-block-youtube-ads-shortcut* *%s* release failed (tag: %s, build: %s, approval: %s, private release: %s, mirror: %s, release: %s) — <%s|run>\n' \
+              "$TAG" "$TAG_RESULT" "$BUILD_RESULT" "$APPROVAL_RESULT" "$PRIVATE_RELEASE_RESULT" "$MIRROR_RESULT" "$RELEASE_RESULT" "$run_url" >> "$GITHUB_OUTPUT"
             echo "color=danger" >> "$GITHUB_OUTPUT"
           fi
       - name: Send Slack notification

@@ -10,7 +10,7 @@
 - [Build Artifacts](#build-artifacts)
 - [Release Process](#release-process)
 - [Distribution](#distribution)
-    - [GitHub Release (Public Mirror)](#github-release-public-mirror)
+    - [GitHub Releases](#github-releases)
     - [iOS Shortcuts (iCloud)](#ios-shortcuts-icloud)
     - [iCloud Shared Link Regeneration](#icloud-shared-link-regeneration)
 - [External Integrations](#external-integrations)
@@ -47,11 +47,11 @@ Source repo (private)
     ├── ci.yml ──────── Lint + build on PR / push to master
     │
     ├── mirror.yml ───── Push source → AdguardTeam/BlockYouTubeAdsShortcut
-    │                    (on every push to master)
+    │                    (branches/notes on every push)
     │
     ├── prepare-release.yml ── Open release-bump PR (manual trigger)
     │
-    └── publish-release.yml ── Tag → build → mirror → GitHub Release
+    └── publish-release.yml ── Tag → build → private release; tag push + public release (approval)
                                on public mirror + Slack notification
                                      │
                                      ├── index.js ── served as release asset
@@ -83,7 +83,9 @@ All pipelines run on the self-hosted `team-extensions` runner
 - **Permissions**: `contents: read`, `actions: write` (disable mirror
   workflows), `id-token: write` (Octopass token).
 - **Purpose**: keep the public mirror in sync with the private source repo on
-  every merge to `master`.
+  every merge to `master`. The workflow pushes branches and notes only; the
+  release tag reaches the public mirror solely through the post-approval
+  `mirror` job in `publish-release.yml`.
 
 ### Prepare Release (`prepare-release.yml`)
 
@@ -108,16 +110,29 @@ All pipelines run on the self-hosted `team-extensions` runner
     2. **build** — injects the release version into `package.json`, runs
        `test-output` (lint + build) and `build-output` (release artifacts),
        uploads them as the `release-files` artifact.
-    3. **mirror-and-release** — `mirror-and-release.yml` reusable workflow;
-       mirrors the repo (including the tag) to the public mirror and creates a
-       GitHub Release with the built artifacts. Prerelease flag is set for
-       `-beta` tags.
-    4. **notify** — Slack notification to `#adguard-extension-vcs`. It runs
-       when `tag` was not skipped: a successful `mirror-and-release` is
-       reported with the release URL, a failed `tag`, `build`, or
-       `mirror-and-release` is reported with its result, while a cancelled
-       run or an unmerged PR close stays silent.
-- **Permissions**: `contents: write`, `actions: write`, `id-token: write`.
+    3. **gh-release** — `create-gh-release.yml` reusable workflow; creates the
+       GitHub Release of record in this repository with the built artifacts.
+       Prerelease flag is set for `-beta` tags.
+    4. **approve-release** — bound to the `github-release` environment; the
+       run pauses here until an extensions-team reviewer approves the
+       deployment. It waits for `gh-release`, so the private release of record
+       (with its tag) already exists; the `master` branch was mirrored on the
+       merge. Only the push of the tag to the public mirror and the public
+       release wait for this approval.
+    5. **mirror** — `mirror.yml` reusable workflow; pushes this release's tag
+       to the public mirror after the approval. Branches and notes are mirrored
+       by the standalone `mirror.yml` on a merge; on `workflow_dispatch` they
+       are not re-synced here, only the tag is published.
+    6. **release-public** — `create-gh-release.yml` reusable workflow; creates
+       the GitHub Release on the public mirror.
+    7. **notify** — Slack notification to `#adguard-extension-vcs`. It runs
+       when `tag` was not skipped: successful releases are reported with the
+       release URL; a failed `tag`, `build`, `approve-release`, `gh-release`,
+       `mirror`, or `release-public` is reported with its result, while a
+       cancelled run or an unmerged PR close stays silent.
+- **Permissions**: `contents: write` (tag, gh-release, release-public),
+  `contents: read` + `actions: write` (mirror; the reusable workflow declares
+  both), `id-token: write` (gh-release, mirror, release-public, notify).
 
 ## Build Artifacts
 
@@ -135,6 +150,10 @@ pipeline additionally uses the `build-output` target for the release artifacts.
 
 ## Release Process
 
+The `github-release` environment is provisioned by `terraform-github`
+(`team_extensions.tf`) with required reviewers from the extensions team and
+`prevent_self_review`, so the approval gate is active.
+
 1. **Prepare** — trigger `prepare-release.yml` with the target tag
    (e.g., `v1.2.0`). This opens a PR finalizing `CHANGELOG.md`.
 2. **Review and merge** — the release-bump PR is reviewed and merged to
@@ -142,20 +161,27 @@ pipeline additionally uses the `build-output` target for the release artifacts.
 3. **Publish** — `publish-release.yml` fires on PR close:
     - Tags the release commit (version parsed from `CHANGELOG.md`).
     - Builds and uploads the four artifacts.
-    - Mirrors to the public mirror and creates a GitHub Release.
+    - Creates the GitHub Release of record in this repository.
+    - Waits for an extensions-team approval on the `github-release`
+      environment, then mirrors to the public mirror and creates the public
+      GitHub Release.
     - Posts a Slack notification to `#adguard-extension-vcs`.
-4. **Verify** — confirm the GitHub Release on
-   `AdguardTeam/BlockYouTubeAdsShortcut` includes all four artifacts and that
+4. **Verify** — confirm both GitHub Releases (this repository and
+   `AdguardTeam/BlockYouTubeAdsShortcut`) include all four artifacts and that
    `https://github.com/AdguardTeam/BlockYouTubeAdsShortcut/releases/latest/download/index.js`
-   serves the new `index.js`.
+   serves the new `index.js`. Releases are forward-only: the private release
+   appeared with the first release after the change; older versions are not
+   backfilled.
 
 ## Distribution
 
-### GitHub Release (Public Mirror)
+### GitHub Releases
 
-The public mirror `AdguardTeam/BlockYouTubeAdsShortcut` hosts GitHub Releases
-with the four built artifacts. The `remote.js` loader fetches the latest
-`index.js` from:
+This repository and the public mirror `AdguardTeam/BlockYouTubeAdsShortcut`
+each host a GitHub Release with the four built artifacts. The private release
+is the team's release of record; the public release is created only after an
+extensions-team approval of the `github-release` environment. The `remote.js`
+loader fetches the latest `index.js` from:
 
 ```text
 https://github.com/AdguardTeam/BlockYouTubeAdsShortcut/releases/latest/download/index.js
@@ -200,7 +226,7 @@ continue fetching from the old URL indefinitely.
 
 | Integration | Purpose |
 | --- | --- |
-| `AdGuardSoftwareLimited/actions` reusable workflows | `mirror.yml`, `mirror-and-release.yml`, `create-release-pr.yml`, `tag-from-changelog.yml` |
+| `AdGuardSoftwareLimited/actions` reusable workflows | `mirror.yml`, `create-gh-release.yml`, `create-release-pr.yml`, `tag-from-changelog.yml` |
 | Octopass (OIDC token) | Authenticate pushes to the public mirror repo `AdguardTeam/BlockYouTubeAdsShortcut` |
 | Slack (`#adguard-extension-vcs`) | Release success/failure notifications via `actions/slack@master` |
 | iCloud shortcuts (via `agrd.io`) | End-user distribution of the standard and remote shortcut variants |
