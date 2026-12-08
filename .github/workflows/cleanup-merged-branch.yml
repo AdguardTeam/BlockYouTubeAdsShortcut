@@ -1,9 +1,12 @@
 name: Cleanup merged branch
 
-description: >-
-  Deletes the head branch of a merged pull request unless it is on the
-  keep-list. Replaces the all-or-nothing `delete_branch_on_merge` setting,
-  which stays disabled to keep release branches.
+# Deletes the head branch of a merged PR unless it is on the keep-list.
+# Replaces the all-or-nothing `delete_branch_on_merge` setting, which stays
+# disabled to keep release branches.
+#
+# No top-level `description:` key: it is outside the GitHub Actions workflow
+# schema and actionlint rejects it. GitHub itself still runs the workflow, so
+# dropping it is lint hygiene, not a behavior change.
 
 on:
   pull_request:

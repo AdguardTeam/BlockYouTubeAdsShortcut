@@ -1,11 +1,5 @@
 name: Publish release
 
-description: >-
-  Tags the release commit, builds, tests, creates a GitHub Release in this
-  private repository, mirrors to the public repo, and creates the public
-  GitHub Release (AdguardTeam/BlockYouTubeAdsShortcut) after approval, then
-  notifies Slack.
-
 on:
   pull_request:
     types: [closed]

@@ -5,10 +5,6 @@ name: Prepare release
 # workflow also updates the run name.
 run-name: '${{ github.workflow }} ${{ inputs.tag }}'
 
-description: >-
-  Opens a release PR that finalizes CHANGELOG.md for the given tag.
-  After merge, publish-release.yml takes over.
-
 on:
   workflow_dispatch:
     inputs:
