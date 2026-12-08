@@ -59,7 +59,8 @@ setup and basic development instructions.
 
 ```text
 ├── .github/
-│   └── workflows/             # CI/CD: ci, mirror, prepare-release, publish-release
+│   └── workflows/             # CI/CD: ci, cleanup-merged-branch, mirror,
+│                              #   prepare-release, publish-release
 ├── src/
 │   ├── run-block-youtube.js   # Core logic: CSS injection, JSON override, ad-skipping, localization
 │   ├── userscript.js          # Entry point: .user.js userscript output

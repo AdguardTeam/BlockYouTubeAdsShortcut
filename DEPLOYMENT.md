@@ -7,6 +7,7 @@
     - [Mirror (`mirror.yml`)](#mirror-mirroryml)
     - [Prepare Release (`prepare-release.yml`)](#prepare-release-prepare-releaseyml)
     - [Publish Release (`publish-release.yml`)](#publish-release-publish-releaseyml)
+    - [Cleanup Merged Branch (`cleanup-merged-branch.yml`)](#cleanup-merged-branch-cleanup-merged-branchyml)
 - [Build Artifacts](#build-artifacts)
 - [Release Process](#release-process)
 - [Distribution](#distribution)
@@ -50,6 +51,8 @@ Source repo (private)
     │                    (branches/notes on every push)
     │
     ├── prepare-release.yml ── Open release-bump PR (manual trigger)
+    │
+    ├── cleanup-merged-branch.yml ── Delete merged PR head branches (keep-list)
     │
     └── publish-release.yml ── Tag → build → private release; tag push + public release (approval)
                                on public mirror + Slack notification
@@ -133,6 +136,16 @@ All pipelines run on the self-hosted `team-extensions` runner
 - **Permissions**: `contents: write` (tag, gh-release, release-public),
   `contents: read` + `actions: write` (mirror; the reusable workflow declares
   both), `id-token: write` (gh-release, mirror, release-public, notify).
+
+### Cleanup Merged Branch (`cleanup-merged-branch.yml`)
+
+- **Trigger**: `pull_request: [closed]`; the callee deletes only merged heads.
+- **Callee**: `AdGuardSoftwareLimited/ext-shared-actions/.github/workflows/delete-merged-branch.yml@master`.
+- **Permissions**: workflow-level `contents: read`, job-level `contents: write`.
+- **Behavior**: deletes the merged PR head branch unless it matches the callee
+  default keep-list `(release|hotfix|master$)`, skips fork heads, and refuses to
+  delete a branch that moved past the merged head. `delete_branch_on_merge`
+  stays `false`.
 
 ## Build Artifacts
 
@@ -227,6 +240,7 @@ continue fetching from the old URL indefinitely.
 | Integration | Purpose |
 | --- | --- |
 | `AdGuardSoftwareLimited/actions` reusable workflows | `mirror.yml`, `create-gh-release.yml`, `create-release-pr.yml`, `tag-from-changelog.yml` |
+| `AdGuardSoftwareLimited/ext-shared-actions` reusable workflows | `delete-merged-branch.yml` (branch cleanup on merged PRs) |
 | Octopass (OIDC token) | Authenticate pushes to the public mirror repo `AdguardTeam/BlockYouTubeAdsShortcut` |
 | Slack (`#adguard-extension-vcs`) | Release success/failure notifications via `actions/slack@master` |
 | iCloud shortcuts (via `agrd.io`) | End-user distribution of the standard and remote shortcut variants |
